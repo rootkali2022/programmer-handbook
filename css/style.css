@@ -12,15 +12,23 @@
   --success-soft: rgba(34, 197, 94, 0.15);
   --star: #fbbf24;
   --star-soft: rgba(251, 191, 36, 0.15);
+  /* Цвета свечения подобраны под доминирующий цвет иконки категории,
+     чтобы drop-shadow на hover выглядел как «подсветка» самой плитки. */
   --web-glow: rgba(78, 122, 166, 0.55);
   --js-glow: rgba(247, 209, 30, 0.55);
   --py-glow: rgba(37, 99, 235, 0.6);
   --backend-glow: rgba(100, 130, 170, 0.45);
   --linux-glow: rgba(56, 189, 248, 0.4);
+  /* Пружинная кривая для «живых» откликов; отдельно вынесена, т.к. используется
+     в десятках transition и должна меняться в одном месте. */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* clamp даёт размер, который не ломается ни на телефоне, ни на 4K-мониторе. */
   --hex-size: clamp(110px, 13vw, 150px);
   --slot-gap: clamp(20px, 3.5vw, 44px);
 }
+/* В светлой теме переопределяем только то, что реально должно поменяться;
+   остальное (accent-soft, success и т.п.) можно оставить — на светлом фоне
+   они выглядят допустимо. */
 [data-theme="light"] {
   --bg-deep: #f4f6fa;
   --bg-panel: #ffffff;
@@ -32,6 +40,8 @@
   --accent: #2563eb;
   --accent-soft: rgba(37, 99, 235, 0.1);
 }
+/* !important нужен, чтобы скрытие через атрибут hidden работало даже поверх
+   display:flex/grid у элементов (иначе UA-стиль проигрывает). */
 [hidden] { display: none !important; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -50,6 +60,7 @@ kbd {
   background: var(--search-bg); color: var(--text-muted);
 }
 .ambient-bg {
+  /* z-index: -2, чтобы фон ушёл под контент, но остался над body. */
   position: fixed; inset: 0; z-index: -2;
   background:
     radial-gradient(circle at 25% 35%, rgba(37, 99, 235, 0.12), transparent 45%),
@@ -58,12 +69,15 @@ kbd {
   animation: ambientPulse 12s ease-in-out infinite alternate;
   transition: opacity 0.5s ease;
 }
+/* В светлой теме яркие цветные пятна выглядят грязно — приглушаем их. */
 [data-theme="light"] .ambient-bg { opacity: 0.6; filter: saturate(0.7); }
 @keyframes ambientPulse {
   0% { transform: scale(1) translate(0, 0); opacity: 0.8; }
   100% { transform: scale(1.08) translate(1%, -1%); opacity: 1; }
 }
 .cursor-glow {
+  /* Позиционируется по координатам курсора через JS (translate3d в transform),
+     поэтому left/top = 0 и transform-origin по умолчанию — иначе расчёт съедет. */
   position: fixed; top: 0; left: 0;
   width: 520px; height: 520px; border-radius: 50%;
   pointer-events: none; z-index: -1;
@@ -73,6 +87,8 @@ kbd {
 }
 .cursor-glow.is-active { opacity: 1; }
 .app-layout {
+  /* Grid-схема: header на всю ширину, под ним sidebar+main.
+     Sticky-header требует, чтобы шапка была именно grid-area, а не fixed. */
   display: grid;
   grid-template-areas: "header header" "sidebar main";
   grid-template-columns: 220px 1fr;
@@ -84,6 +100,7 @@ kbd {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 28px;
   border-bottom: 1px solid var(--border-subtle);
+  /* color-mix даёт полупрозрачный «glass» без потери цветовой схемы темы. */
   background: color-mix(in srgb, var(--bg-panel) 80%, transparent);
   backdrop-filter: blur(12px);
   position: sticky; top: 0; z-index: 10;
@@ -106,6 +123,7 @@ kbd {
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
 }
 .icon-btn:active { transform: translateY(0) scale(0.95); }
+/* Переключение иконок темы через display — дешевле, чем менять SVG-пути в JS. */
 .icon-moon { display: none; }
 [data-theme="light"] .icon-sun { display: none; }
 [data-theme="light"] .icon-moon { display: block; }
@@ -125,6 +143,8 @@ kbd {
 .search-input:focus {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   border-color: var(--accent);
+  /* Кольцо фокуса через box-shadow, а не outline: outline не умеет скругления
+     и не анимируется. */
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .search-wrapper:focus-within .search-icon { color: var(--accent); }
@@ -136,6 +156,7 @@ kbd {
   border-radius: 6px; background: var(--search-bg);
   pointer-events: none; transition: opacity 0.25s, transform 0.25s;
 }
+/* Прячем подсказку ⌘K, как только пользователь начал печатать. */
 .search-input:focus ~ .search-kbd { opacity: 0; transform: translateY(-50%) scale(0.85); }
 .sidebar {
   grid-area: sidebar;
@@ -152,6 +173,7 @@ kbd {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 10px; font-size: 0.82rem; color: var(--text-muted);
 }
+/* tabular-nums фиксирует ширину цифр, чтобы счётчик не «прыгал» при обновлении. */
 .progress-count { font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
 .progress-bar { height: 6px; border-radius: 3px; background: var(--border-subtle); overflow: hidden; }
 .progress-fill {
@@ -167,6 +189,8 @@ kbd {
   transition: color 0.25s, transform 0.25s var(--ease-spring), background 0.25s;
 }
 .nav-link::before {
+  /* Вертикальная «полоска-индикатор» слева: масштабируется по Y, а не по ширине,
+     чтобы не дёргать layout. */
   content: ''; position: absolute; left: 0; top: 50%;
   transform: translateY(-50%) scaleY(0);
   width: 3px; height: 60%;
@@ -195,6 +219,8 @@ kbd {
   font-size: clamp(1.9rem, 3.6vw, 3rem);
   font-weight: 700; letter-spacing: -0.02em;
   margin-bottom: clamp(24px, 4vw, 48px);
+  /* Градиентный текст: background-clip:text работает только вместе с
+     прозрачным fill; на светлой теме нужен свой градиент (ниже). */
   background: linear-gradient(180deg, #ffffff 0%, #b8c7dc 100%);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   animation: fadeInDown 0.7s var(--ease-spring) both;
@@ -233,16 +259,21 @@ kbd {
   border-radius: 8px; background: var(--border-subtle);
   font-variant-numeric: tabular-nums; font-weight: 600;
 }
+/* На активной пилюле фон уже цветной — подложка счётчика должна быть светлее. */
 .pill.is-active .pill-count { background: rgba(255,255,255,0.15); }
 .hex-grid {
   display: flex; flex-wrap: wrap; justify-content: center;
   gap: var(--slot-gap); margin-bottom: 64px;
+  /* perspective на контейнере — чтобы transform-style:preserve-3d на карточках
+     давал реальную 3D-глубину, а не плоскую имитацию. */
   perspective: 1200px;
 }
 .hex-slot {
   display: flex; justify-content: center;
   width: var(--hex-size); position: relative;
   opacity: 1; transform: scale(1);
+  /* Схлопывание слота в 0 ширины анимируется через width, а не margin:
+     так flex-wrap пересчитывает раскладку плавно. */
   transition: width 0.42s var(--ease-spring), opacity 0.32s ease, transform 0.42s var(--ease-spring);
   will-change: width, opacity, transform;
 }
@@ -251,6 +282,9 @@ kbd {
   pointer-events: none; overflow: hidden;
 }
 .hex-card {
+  /* CSS-переменные управляют поворотом/подъёмом/масштабом; JS перезаписывает
+     --rx/--ry/--mx/--my на основе позиции курсора. Это дешевле, чем менять
+     инлайновый transform на каждый mousemove. */
   --rx: 0deg; --ry: 0deg; --lift: 0px; --scale: 1;
   --mx: 50%; --my: 50%;
   position: relative; width: 100%;
@@ -263,6 +297,8 @@ kbd {
   transition: transform 0.55s var(--ease-spring);
   will-change: transform; border-radius: 12px;
 }
+/* Пока карточку «тянут» мышью — переключаем transition на почти мгновенный,
+   иначе наклон будет отставать от курсора. */
 .hex-card.is-tilting { transition: transform 0.08s linear; }
 .hex-card:hover { --lift: -10px; --scale: 1.03; }
 .hex-card:active { --scale: 0.97; --lift: -2px; }
@@ -271,6 +307,7 @@ kbd {
   from { opacity: 0; transform: translateY(32px) scale(0.9); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+/* Бейдж-галочка вынесен на ::before, чтобы не добавлять лишний DOM-узел. */
 .hex-slot.is-completed .hex-card::before {
   content: '✓';
   position: absolute; top: -6px; left: 50%;
@@ -288,6 +325,8 @@ kbd {
   60% { transform: translateX(-50%) scale(1.25); }
   to { transform: translateX(-50%) scale(1); opacity: 1; }
 }
+/* Шестиугольник через clip-path: polygon. 25%/75% по Y дают правильные скосы
+   для пропорции 1 : 1.12. */
 .hex-outer {
   width: 100%; aspect-ratio: 1 / 1.12;
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
@@ -303,6 +342,9 @@ kbd {
   position: relative; overflow: hidden;
 }
 .hex-inner::before {
+  /* «Блик» под курсором: центр радиального градиента привязан к --mx/--my,
+     которые обновляет JS. mix-blend-mode: overlay даёт эффект свечения,
+     не перекрывая базовый цвет плитки. */
   content: ''; position: absolute; inset: 0;
   background: radial-gradient(110px circle at var(--mx) var(--my), rgba(255,255,255,0.45), transparent 65%);
   opacity: 0; transition: opacity 0.3s ease;
@@ -310,12 +352,15 @@ kbd {
 }
 .hex-card:hover .hex-inner::before { opacity: 1; }
 .hex-inner::after {
+  /* Фейковый объём: лёгкий градиент сверху-слева вниз-вправо. */
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, transparent 50%, rgba(0,0,0,0.2) 100%);
   pointer-events: none;
 }
 .hex-icon {
   display: grid; place-items: center; color: #fff;
+  /* translateZ здесь работает благодаря preserve-3d на .hex-card — иконка
+     «выплывает» над плиткой, усиливая параллакс. */
   z-index: 1; transform: translateZ(28px);
   transition: transform 0.45s var(--ease-spring);
 }
@@ -331,6 +376,7 @@ kbd {
   transition: color 0.3s, transform 0.3s var(--ease-spring);
 }
 .hex-card:hover .hex-label { color: #fff; transform: translateZ(26px); }
+/* На светлой теме белый текст на hover теряется — возвращаем основной цвет. */
 [data-theme="light"] .hex-card:hover .hex-label { color: var(--text-main); }
 .hex-progress {
   display: flex; align-items: center; gap: 6px;
@@ -354,6 +400,8 @@ kbd {
 .hex-python .hex-inner { background: linear-gradient(160deg, #2b6cb0 0%, #1d4ed8 100%); box-shadow: inset 0 0 25px rgba(96, 165, 250, 0.35); }
 .hex-backend .hex-inner { background: linear-gradient(160deg, #2c3746 0%, #19212b 100%); color: #cbd5e1; box-shadow: inset 0 0 20px rgba(148, 163, 184, 0.15); }
 .hex-linux .hex-inner { background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%); color: #cbd5e1; box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.2); }
+/* Свечение на drop-shadow, а не на box-shadow: clip-path обрезает box-shadow,
+   а фильтр применяется к уже обрезанной форме. */
 .hex-web:hover .hex-outer { filter: drop-shadow(0 14px 24px var(--web-glow)); }
 .hex-js:hover .hex-outer { filter: drop-shadow(0 14px 28px var(--js-glow)); }
 .hex-python:hover .hex-outer { filter: drop-shadow(0 14px 28px var(--py-glow)); }
@@ -385,6 +433,8 @@ kbd {
 }
 .start-grid {
   display: grid;
+  /* auto-fit вместо auto-fill: пустые колонки схлопываются, и одна карточка
+     не растягивается на всю строку. */
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 18px;
 }
@@ -457,6 +507,8 @@ kbd {
 }
 .detail-section {
   position: relative;
+  /* padding-top 52px оставляет место под absolute-тулбар .section-toolbar;
+     тулбар позиционируется от самого верха карточки. */
   padding: 22px; padding-top: 52px;
   border-radius: 16px;
   background: var(--bg-elevated);
@@ -464,6 +516,8 @@ kbd {
   transition: transform 0.35s var(--ease-spring), border-color 0.3s, background 0.3s;
   animation: viewFadeIn 0.5s var(--ease-spring) both;
 }
+/* Стаггер появления: nth-child вместо inline-style — чтобы не генерировать
+   --delay для каждого блока в JS. */
 .detail-section:nth-child(1) { animation-delay: 0.05s; }
 .detail-section:nth-child(2) { animation-delay: 0.1s; }
 .detail-section:nth-child(3) { animation-delay: 0.15s; }
@@ -474,6 +528,7 @@ kbd {
   background: linear-gradient(135deg, var(--bg-elevated), var(--success-soft));
 }
 .detail-section.is-learned::before {
+  /* Цветная полоска слева; top = 52px, чтобы не залезать на тулбар. */
   content: '';
   position: absolute; left: 0; top: 52px; bottom: 22px;
   width: 3px; border-radius: 0 3px 3px 0;
@@ -482,6 +537,7 @@ kbd {
 .detail-section h3 {
   font-size: 1.05rem; font-weight: 600;
   margin-bottom: 10px; color: var(--text-main);
+  /* Отступ справа, чтобы заголовок не залезал под absolute-тулбар. */
   padding-right: 90px;
 }
 .detail-section p {
@@ -533,6 +589,8 @@ kbd {
 .note-saved { color: var(--success); opacity: 0; transition: opacity 0.3s; }
 .note-saved.is-visible { opacity: 1; }
 .palette-overlay {
+  /* place-items: start center — чтобы палитра прижималась к верху, а не по
+     центру экрана: длинный список результатов не должен уезжать за границы. */
   position: fixed; inset: 0; z-index: 100;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
@@ -589,6 +647,8 @@ kbd {
 .palette-empty { padding: 24px; text-align: center; color: var(--text-muted); font-size: 0.92rem; }
 .toast {
   position: fixed; bottom: 24px; left: 50%;
+  /* Смещение по Y в исходном состоянии + transform:translateX — фиксированная
+     позиция снизу; при .is-visible уезжает на 0. */
   transform: translateX(-50%) translateY(80px);
   padding: 12px 20px; border-radius: 12px;
   background: var(--bg-elevated);
@@ -604,6 +664,9 @@ kbd {
 }
 .toast.is-visible { transform: translateX(-50%) translateY(0); opacity: 1; }
 .toast-icon { color: var(--success); font-weight: 700; }
+/* На планшетах сайдбар превращается в горизонтальную полосу прокрутки:
+   grid-template-areas меняет местами "sidebar" и "main", а scrollbar скрыт,
+   потому что полоса навигации и без него очевидно скроллится свайпом. */
 @media (max-width: 960px) {
   .app-layout {
     grid-template-areas: "header" "sidebar" "main";
@@ -621,6 +684,8 @@ kbd {
   .nav-list { flex-direction: row; gap: 8px; width: max-content; margin: 0 auto; }
   .nav-link { padding: 8px 16px; border-radius: 10px; white-space: nowrap; }
   .nav-link::before { display: none; }
+  /* Вертикальная полоска-индикатор в горизонтальной раскладке не читается —
+     галочка встаёт inline сразу после текста. */
   .nav-link.is-completed::after { position: static; margin-left: 6px; transform: none; }
   .nav-link:hover, .nav-link.active { background: var(--accent-soft); transform: translateY(-1px); }
   .main-content { padding-top: 36px; }
@@ -629,6 +694,8 @@ kbd {
   .detail-actions { justify-content: center; }
   .detail-section h3 { padding-right: 0; padding-top: 4px; }
 }
+/* На узких экранах: две плитки в ряд, счётчик ⌘K прячем (некуда), а
+   палитра поднимается выше, чтобы список результатов был виден. */
 @media (max-width: 600px) {
   .topbar { padding: 0 14px; gap: 10px; }
   .search-wrapper { width: 100%; }
@@ -645,6 +712,8 @@ kbd {
   .filter-pills { gap: 6px; }
   .pill { padding: 6px 14px; font-size: 0.82rem; }
 }
+/* Уважение к системной настройке «уменьшить движение»: обнуляем анимации
+   и убираем декоративный cursor-glow, т.к. он тоже движение. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -652,4 +721,4 @@ kbd {
     transition-duration: 0.01ms !important;
   }
   .cursor-glow { display: none; }
-  }
+}
