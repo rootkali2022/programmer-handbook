@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Справочник программиста</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+  <div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+  <div class="app-layout">
+    <header class="topbar">
+      <button class="icon-btn" aria-label="Код">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>
+      </button>
+      <div class="search-wrapper">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="searchInput" class="search-input" placeholder="Поиск по справочнику..." autocomplete="off" aria-label="Поиск по справочнику">
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="Переключить тему" title="Переключить тему">
+          <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="icon-btn" id="paletteOpen" aria-label="Открыть палитру команд" title="Ctrl/⌘ K">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></svg>
+        </button>
+        <button class="icon-btn" aria-label="Настройки">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="Разделы справочника">
+      <div class="progress-widget" id="progressWidget">
+        <div class="progress-header">
+          <span class="progress-label">Прогресс</span>
+          <span class="progress-count" id="progressCount">0 / 20</span>
+        </div>
+        <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+      <nav>
+        <ul class="nav-list">
+          <li><a href="#web" class="nav-link" data-filter="web">Веб-вёрстка</a></li>
+          <li><a href="#js" class="nav-link" data-filter="js">JavaScript</a></li>
+          <li><a href="#python" class="nav-link" data-filter="python">Python</a></li>
+          <li><a href="#backend" class="nav-link" data-filter="backend">Backend</a></li>
+          <li><a href="#linux" class="nav-link" data-filter="linux">Терминал Linux</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div id="homeView" class="view">
+        <h1 class="main-title">Справочник программиста</h1>
+        <div class="filter-pills" id="filterPills">
+          <button class="pill is-active" data-filter="all">Все <span class="pill-count" data-count="all">5</span></button>
+          <button class="pill" data-filter="learned">✓ Изученные <span class="pill-count" data-count="learned">0</span></button>
+          <button class="pill" data-filter="bookmarks">⭐ Закладки <span class="pill-count" data-count="bookmarks">0</span></button>
+        </div>
+        <section class="hex-grid" id="hexGrid" aria-label="Категории">
+          <div class="hex-slot" data-category="web" data-tags="веб-вёрстка html css верстка frontend адаптивность">
+            <a href="#web" class="hex-card hex-web" style="--delay: 1;">
+              <div class="hex-outer"><div class="hex-inner"><div class="hex-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div></div></div>
+              <span class="hex-label">Веб-вёрстка</span>
+              <div class="hex-progress"><div class="hex-progress-bar"><div class="hex-progress-fill" data-progress></div></div><span data-progress-text>0/4</span></div>
+            </a>
+          </div>
+          <div class="hex-slot" data-category="js" data-tags="javascript js ecmascript фронтенд скрипты event loop замыкания">
+            <a href="#js" class="hex-card hex-js" style="--delay: 2;">
+              <div class="hex-outer"><div class="hex-inner"><div class="hex-icon hex-icon-text">JS</div></div></div>
+              <span class="hex-label">JavaScript</span>
+              <div class="hex-progress"><div class="hex-progress-bar"><div class="hex-progress-fill" data-progress></div></div><span data-progress-text>0/4</span></div>
+            </a>
+          </div>
+          <div class="hex-slot" data-category="python" data-tags="python питон бэкенд скрипты ml django asyncio ооп">
+            <a href="#python" class="hex-card hex-python" style="--delay: 3;">
+              <div class="hex-outer"><div class="hex-inner"><div class="hex-icon"><svg width="54" height="54" viewBox="0 0 24 24" fill="none"><path d="M11.9 2c-4.4 0-4.1 1.9-4.1 1.9l.01 2h4.2v.7H6.1S3 6.2 3 10.6c0 4.4 2.7 4.2 2.7 4.2h1.6v-2s-.1-2.7 2.7-2.7h4.6s2.5.04 2.5-2.4V4.4S17.6 2 11.9 2zm-2.3 1.3a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8z" fill="#cbd5e1"/><path d="M12.1 22c4.4 0 4.1-1.9 4.1-1.9l-.01-2h-4.2v-.7h5.9s3.1.4 3.1-4c0-4.4-2.7-4.2-2.7-4.2h-1.6v2s.1 2.7-2.7 2.7H9.3s-2.5-.04-2.5 2.4v3.3S6.4 22 12.1 22zm2.3-1.3a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8z" fill="#facc15"/></svg></div></div></div>
+              <span class="hex-label">Python</span>
+              <div class="hex-progress"><div class="hex-progress-bar"><div class="hex-progress-fill" data-progress></div></div><span data-progress-text>0/4</span></div>
+            </a>
+          </div>
+          <div class="hex-slot" data-category="backend" data-tags="backend бэкенд сервер api база данных rest jwt docker">
+            <a href="#backend" class="hex-card hex-backend" style="--delay: 4;">
+              <div class="hex-outer"><div class="hex-inner"><div class="hex-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4.8" rx="1.4"/><rect x="3" y="9.6" width="18" height="4.8" rx="1.4"/><rect x="3" y="15.2" width="18" height="4.8" rx="1.4"/><circle cx="7" cy="6.4" r="1" fill="currentColor"/><circle cx="7" cy="12" r="1" fill="currentColor"/><circle cx="7" cy="17.6" r="1" fill="currentColor"/><circle cx="17" cy="6.4" r="1" fill="currentColor"/><circle cx="17" cy="12" r="1" fill="currentColor"/><circle cx="17" cy="17.6" r="1" fill="currentColor"/></svg></div></div></div>
+              <span class="hex-label">Backend</span>
+              <div class="hex-progress"><div class="hex-progress-bar"><div class="hex-progress-fill" data-progress></div></div><span data-progress-text>0/4</span></div>
+            </a>
+          </div>
+          <div class="hex-slot" data-category="linux" data-tags="терминал linux линукс bash unix консоль cli grep sed awk ssh">
+            <a href="#linux" class="hex-card hex-linux" style="--delay: 5;">
+              <div class="hex-outer"><div class="hex-inner"><div class="hex-icon"><svg width="50" height="50" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="4" width="19" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 12.5h10" stroke="currentColor" stroke-width="1.2" opacity="0.25"/><path d="M9.5 9.2c1.2-.6 2.3-.6 2.5.2.2.9-2.3 1.1-2.1 2.4.2 1 1.5 1.2 2.8.6M11 8v5.6" stroke="#4ade80" stroke-width="1.9" stroke-linecap="round"/></svg></div></div></div>
+              <span class="hex-label">Терминал Linux</span>
+              <div class="hex-progress"><div class="hex-progress-bar"><div class="hex-progress-fill" data-progress></div></div><span data-progress-text>0/4</span></div>
+            </a>
+          </div>
+        </section>
+        <div class="empty-state" id="emptyState" hidden>
+          <p id="emptyText">Ничего не найдено</p>
+          <button type="button" class="reset-btn" id="resetSearch">Сбросить фильтры</button>
+        </div>
+        <section class="quick-start">
+          <h2 class="section-title">Быстрый старт</h2>
+          <div class="start-grid">
+            <article class="start-card">
+              <div class="start-icon">⌘</div>
+              <h3>Command Palette</h3>
+              <p>Нажми <kbd>Ctrl</kbd>+<kbd>K</kbd>, чтобы открыть быстрый переход по разделам и командам.</p>
+            </article>
+            <article class="start-card">
+              <div class="start-icon">📝</div>
+              <h3>Заметки и закладки</h3>
+              <p>Отмечай изученные секции, добавляй личные заметки — всё сохраняется в браузере.</p>
+            </article>
+            <article class="start-card">
+              <div class="start-icon">↓</div>
+              <h3>Экспорт в .md</h3>
+              <p>На детальной странице — <kbd>Ctrl</kbd>+<kbd>E</kbd> скачает весь раздел с твоими заметками в Markdown.</p>
+            </article>
+            <article class="start-card">
+              <div class="start-icon">🔍</div>
+              <h3>Умный поиск</h3>
+              <p>Ищет не только по названиям, но и по содержимому секций. <kbd>/</kbd> — фокус, <kbd>Esc</kbd> — сброс.</p>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <div id="detailView" class="view" hidden>
+        <button type="button" class="back-btn" id="backBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          Назад к справочнику
+        </button>
+        <header class="detail-header">
+          <div class="detail-hex" id="detailHex"></div>
+          <div class="detail-titles">
+            <h1 class="detail-title" id="detailTitle"></h1>
+            <p class="detail-subtitle" id="detailSubtitle"></p>
+          </div>
+          <div class="detail-actions">
+            <button type="button" class="export-btn" id="exportBtn" title="Скачать в Markdown (Ctrl+E)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Экспорт .md
+            </button>
+            <button type="button" class="complete-btn" id="completeBtn">
+              <span class="complete-icon">○</span>
+              <span class="complete-label">Отметить всё изученным</span>
+            </button>
+          </div>
+        </header>
+        <div class="detail-content" id="detailContent"></div>
+      </div>
+    </main>
+  </div>
+
+  <div class="palette-overlay" id="paletteOverlay" hidden>
+    <div class="palette" role="dialog" aria-modal="true" aria-label="Палитра команд">
+      <div class="palette-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="paletteInput" class="palette-input" placeholder="Введите команду или раздел..." autocomplete="off">
+        <kbd class="palette-esc">Esc</kbd>
+      </div>
+      <ul class="palette-list" id="paletteList" role="listbox"></ul>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" aria-live="polite">
+    <span class="toast-icon">✓</span>
+    <span id="toastText"></span>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
