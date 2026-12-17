@@ -3,11 +3,22 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
 (() => {
   'use strict';
 
+  // Feature-детект вынесен наверх и читается один раз: дальше код ветвится
+  // по этим флагам. Если ОС поменяет настройку «уменьшить движение» на лету,
+  // изменения подхватятся только после перезагрузки — это осознанный компромисс
+  // (переподписка на matchMedia здесь не стоит усложнения).
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // hover:hover + pointer:fine — признак «настоящего» мышиного курсора.
+  // На тач-устройствах pointermove тоже стреляет, но без hover-состояния
+  // 3D-наклон и cursor-glow выглядят как глюк, поэтому отключаем.
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  // View Transitions пока не во всех браузерах — проверяем и мягко фолбэкаем.
   const hasVT = 'startViewTransition' in document;
 
   /* ==== UTILS ==== */
+  // localStorage может падать: приватный режим Safari, переполнение квоты,
+  // битый JSON (например, пользователь руками правил devtools). Все три случая
+  // должны возвращать fallback, а не ронять приложение.
   function loadLS(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -16,11 +27,19 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     } catch (e) { return fallback; }
   }
   function saveLS(key, value) {
+    // Запись тоже может бросить (квота / приватный режим) — тихо игнорируем,
+    // приложение продолжает работать с in-memory состоянием.
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
+  // Одна функция на все случаи: и атрибуты title, и innerHTML из поисковой
+  // строки (её вставляет пользователь). Порядок в карте важен — & должен
+  // заменяться первым, иначе получим двойное экранирование (&amp;lt;).
   function escapeHtml(s) {
     return s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
+  // p в данных содержит HTML (<code>), поэтому перед поиском его нужно
+  // «очистить». Делаем это через временный div, а не regex: браузер сам
+  // декодирует сущности (&lt; → <) и корректно вырезает теги.
   function stripHtml(html) {
     const tmp = document.createElement('div');
     tmp.innerHTML = html;
@@ -28,8 +47,12 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   }
 
   /* ==== STATE ==== */
+  // Set для O(1)-проверок has() и автоматической дедупликации при загрузке
+  // (в localStorage мог накопиться дубль, если раньше писали массивом).
   let learned = new Set(loadLS('learnedSections', []));
   let bookmarks = new Set(loadLS('bookmarks', []));
+  // `|| {}` — страховка на случай, если в LS лежит строка "null":
+  // JSON.parse('null') возвращает null, а `notes[id]` дальше упадёт.
   let notes = loadLS('notes', {}) || {};
   let filterMode = 'all';
 
@@ -39,6 +62,9 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     saveLS('notes', notes);
   }
 
+  // Единая точка правды для прогресса категории. Возвращает и «сырые» done/total,
+  // и pct (для ширины прогресс-бара), и флаги для CSS-классов. Поле allLearned
+  // требует total > 0 — пустая категория не должна считаться «изученной».
   function categoryStats(catId) {
     const secs = CATEGORIES[catId].sections;
     const done = secs.filter(s => learned.has(s.id)).length;
@@ -54,6 +80,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   function showToast(message) {
     toastText.textContent = message;
     toast.classList.add('is-visible');
+    // clearTimeout обязателен: без него повторный вызов не продлит показ,
+    // и тост исчезнет раньше, чем пользователь дочитает.
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2200);
   }
@@ -61,6 +89,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   /* ==== THEME ==== */
   const themeToggle = document.getElementById('themeToggle');
   function applyTheme(theme) {
+    // Тема пишется в data-theme на <html>: CSS селекторы вида [data-theme="light"]
+    // смотрят именно на documentElement, а не на body.
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('theme', theme); } catch (e) {}
   }
@@ -71,6 +101,9 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   themeToggle?.addEventListener('click', toggleTheme);
 
   /* ==== PER-SECTION NOTE DEBOUNCE ==== */
+  // Черновики храним в отдельной Map, а не пишем сразу в notes, чтобы не
+  // дёргать localStorage на каждый keystroke. Ключ — sectionId: у разных
+  // textarea независимые таймеры, поэтому Map'ы, а не один глобальный таймер.
   const pendingNotes = new Map();
   const noteTimers = new Map();
 
@@ -80,6 +113,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     pendingNotes.delete(sectionId);
     clearTimeout(noteTimers.get(sectionId));
     noteTimers.delete(sectionId);
+    // Пустую заметку удаляем из объекта, а не храним как '' — иначе в LS
+    // будут висеть ключи для всех секций, которые пользователь когда-либо открыл.
     if (value.trim().length === 0) delete notes[sectionId];
     else notes[sectionId] = value;
     saveState();
@@ -88,6 +123,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   function scheduleNoteSave(sectionId, value) {
     pendingNotes.set(sectionId, value);
     clearTimeout(noteTimers.get(sectionId));
+    // 400ms — компромисс: заметка фиксируется почти мгновенно, но не на каждый
+    // ввод символа. При закрытии таба/переходе всё равно делаем flush (ниже).
     noteTimers.set(sectionId, setTimeout(() => commitNote(sectionId), 400));
   }
 
@@ -95,6 +132,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     for (const id of [...pendingNotes.keys()]) commitNote(id);
   }
 
+  // beforeunload — последний шанс синхронно дописать незакоммиченные заметки.
+  // await'ы тут запрещены, поэтому commitNote должен быть синхронным (он такой).
   window.addEventListener('beforeunload', flushPendingNotes);
 
   /* ==== PROGRESS WIDGET ==== */
@@ -110,10 +149,15 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     if (progressFill) progressFill.style.width = `${pct}%`;
     const bar = progressWidget?.querySelector('.progress-bar');
     if (bar) {
+      // aria-valuenow/valuemax обновляем на <div class="progress-bar">:
+      // скринридеры ориентируются на них, а не на визуальную ширину.
       bar.setAttribute('aria-valuemax', String(TOTAL_SECTIONS));
       bar.setAttribute('aria-valuenow', String(done));
     }
 
+    // Слоты и ссылки навигации существуют и на главной, и (для навигации) в
+    // сайдбаре всегда. Синхронизируем их состояние после любых мутаций
+    // learned/bookmarks, чтобы галочки не расходились с данными.
     document.querySelectorAll('.hex-slot').forEach(slot => {
       const catId = slot.dataset.category;
       const stats = categoryStats(catId);
@@ -129,6 +173,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       link.classList.toggle('is-completed', stats.allLearned);
     });
 
+    // Счётчики на пилюлях: learned/bookmarks показывают число КАТЕГОРИЙ, а не
+    // секций — это визуально понятнее («изучено 3 раздела», а не 12 тем).
     const learnedCats = Object.keys(CATEGORIES).filter(c => categoryStats(c).allLearned).length;
     const bookmarkCats = Object.keys(CATEGORIES).filter(c => categoryStats(c).hasBookmark).length;
     const cAll = document.querySelector('[data-count="all"]');
@@ -152,6 +198,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     const cat = CATEGORIES[catId];
     if (cat.title.toLowerCase().includes(query)) return true;
     if (cat.subtitle.toLowerCase().includes(query)) return true;
+    // Ищем и по заголовкам секций, и по очищенному тексту — иначе запрос
+    // «<code>» (или просто «code») находился бы только в сыром HTML.
     return cat.sections.some(s =>
       s.h.toLowerCase().includes(query) ||
       stripHtml(s.p).toLowerCase().includes(query)
@@ -170,6 +218,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     const query = searchInput.value.trim().toLowerCase();
     let visibleCount = 0;
 
+    // Слоты не удаляем из DOM, а прячем классом is-hidden: CSS-анимация
+    // схлопывания ширины (width: 0) смотрится лучше, чем мгновенное display:none.
     slots.forEach(slot => {
       const catId = slot.dataset.category;
       const visible = categoryMatchesSearch(catId, query) && categoryMatchesPill(catId);
@@ -177,6 +227,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       if (visible) visibleCount++;
     });
 
+    // Текст «Ничего не найдено» собираем из активных фильтров, чтобы
+    // пользователь понимал, что именно не сработало — запрос, пилюля или оба.
     const isEmpty = visibleCount === 0;
     emptyState.hidden = !isEmpty;
     if (isEmpty) {
@@ -199,6 +251,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     applyFilter();
     searchInput.focus();
   });
+  // Делегирование на контейнер пилюль: пилюли статичные, но перевешивать
+  // обработчик на каждую — лишнее. closest('.pill') пропускает клики мимо.
   filterPills?.addEventListener('click', (e) => {
     const pill = e.target.closest('.pill');
     if (!pill) return;
@@ -234,6 +288,10 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     detailTitle.textContent = cat.title;
     detailSubtitle.textContent = cat.subtitle;
 
+    // Полный перерендер detailContent, а не точечные апдейты: контент
+    // маленький, зато гарантированно синхронизирован с learned/bookmarks/notes.
+    // Побочный эффект — textarea заметки пересоздаётся, поэтому все места,
+    // где мы вызываем renderDetail, предварительно делают flushPendingNotes().
     detailContent.innerHTML = cat.sections.map(s => {
       const isLearned = learned.has(s.id);
       const isBookmarked = bookmarks.has(s.id);
@@ -270,6 +328,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     updateCompleteBtn();
   }
 
+  // Точечное обновление ОДНОЙ карточки после клика по тулбару — дешевле, чем
+  // перерисовывать весь список (сохраняет скролл, фокус, открытые textarea).
   function updateSectionEl(sectionEl) {
     const id = sectionEl.dataset.sectionId;
     const isLearned = learned.has(id);
@@ -299,6 +359,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     if (!currentDetail || !completeBtn) return;
     const stats = categoryStats(currentDetail);
     completeBtn.classList.toggle('is-done', stats.allLearned);
+    // Иконка/лейбл меняются зеркально: «Отметить всё» ↔ «Снять отметку».
+    // Это также служит подсказкой, что кнопка — тумблер.
     completeBtn.querySelector('.complete-icon').textContent = stats.allLearned ? '●' : '○';
     completeBtn.querySelector('.complete-label').textContent = stats.allLearned
       ? 'Снять отметку со всего'
@@ -313,6 +375,7 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     const action = btn.dataset.action;
 
     if (action === 'learn') {
+      // Тумблер: одна кнопка и ставит, и снимает отметку.
       if (learned.has(id)) learned.delete(id);
       else learned.add(id);
       saveState();
@@ -326,6 +389,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       updateSectionEl(sectionEl);
       updateProgressUI();
     } else if (action === 'note') {
+      // Кнопка-карандаш — тоже тумблер: первый клик открывает и ставит фокус
+      // в textarea (чтобы можно было сразу печатать), второй — сворачивает.
       const noteWrap = sectionEl.querySelector('.section-note');
       const ta = sectionEl.querySelector('.note-textarea');
       if (noteWrap.hidden) {
@@ -347,11 +412,17 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     const noteBtn = sectionEl.querySelector('[data-action="note"]');
     const savedIndicator = sectionEl.querySelector('.note-saved');
 
+    // Откладываем запись в LS (debounce 400ms) — см. scheduleNoteSave.
     scheduleNoteSave(id, ta.value);
 
+    // Класс is-noted на кнопке-карандаше переключаем сразу, без ожидания
+    // debounce: это визуальный отклик на ввод, он должен быть мгновенным.
     if (ta.value.trim().length > 0) noteBtn.classList.add('is-noted');
     else noteBtn.classList.remove('is-noted');
 
+    // Индикатор «✓ Сохранено» показываем на 1.2с, каждый ввод продлевает
+    // показ (clearTimeout + setTimeout). Таймер храним на самом DOM-узле,
+    // чтобы не заводить глобальную Map только ради него.
     savedIndicator.classList.add('is-visible');
     clearTimeout(savedIndicator._timer);
     savedIndicator._timer = setTimeout(() => savedIndicator.classList.remove('is-visible'), 1200);
@@ -359,6 +430,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
 
   completeBtn?.addEventListener('click', () => {
     if (!currentDetail) return;
+    // ВАЖНО: renderDetail ниже пересоздаст textarea, поэтому сначала
+    // коммитим незакоммиченные черновики — иначе потеряем последние 400ms ввода.
     flushPendingNotes();
     const cat = CATEGORIES[currentDetail];
     const allLearned = cat.sections.every(s => learned.has(s.id));
@@ -378,6 +451,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
 
   function exportCurrentAsMarkdown() {
     if (!currentDetail) return;
+    // Та же причина, что и в completeBtn: экспорт читает notes[id], поэтому
+    // сначала дописываем незакоммиченные черновики.
     flushPendingNotes();
     const cat = CATEGORIES[currentDetail];
     const lines = [
@@ -392,6 +467,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       const prefix = isLearned ? '✅ ' : '';
       const star = bookmark ? ' ⭐' : '';
       lines.push(`## ${prefix}${s.h}${star}`, ``);
+      // stripHtml: p содержит <code>-обёртки, в markdown они лишние —
+      // берём чистый текст.
       lines.push(stripHtml(s.p), ``);
       if (notes[s.id] && notes[s.id].trim()) {
         lines.push(`**Мои заметки:**`, ``, notes[s.id].trim(), ``);
@@ -399,6 +476,9 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       lines.push(`---`, ``);
     });
 
+    // Скачивание через Blob + a.download — классическая связка. revokeObjectURL
+    // после click() освобождает память; a.remove() обязателен, чтобы не
+    // оставлять мусор в DOM после каждого экспорта.
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -412,6 +492,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   }
 
   function switchView(showDetail) {
+    // View Transitions дают красивый морфинг между home и detail, но только
+    // если браузер поддерживает API и пользователь не просил уменьшить движение.
     if (hasVT && !prefersReducedMotion) {
       document.startViewTransition(() => {
         homeView.hidden = showDetail;
@@ -421,13 +503,20 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       homeView.hidden = showDetail;
       detailView.hidden = !showDetail;
     }
+    // Скролл наверх — после переключения, чтобы пользователь не остался
+    // в середине длинной ленты детальной страницы.
     window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }
 
   function handleRoute() {
+    // Роут меняется через hashchange — это происходит при клике по плитке,
+    // по back/forward и при ручном вводе hash в адресную строку. В любом случае
+    // сначала фиксируем черновики, чтобы не потерять их при уходе с детальной.
     flushPendingNotes();
     const hash = location.hash.slice(1);
     if (hash && CATEGORIES[hash]) {
+      // Проверяем currentDetail !== hash, иначе на hashchange при клике по
+      // той же категории будем зря перерисовывать DOM.
       if (currentDetail !== hash) renderDetail(hash);
       switchView(true);
     } else {
@@ -439,6 +528,9 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   }
 
   backBtn?.addEventListener('click', () => {
+    // Возврат через hash = '' — не history.back(), потому что hash-роутер
+    // и так реагирует на hashchange, а history.back() может выкинуть за
+    // пределы приложения при прямом заходе на детальную.
     location.hash = '';
   });
   window.addEventListener('hashchange', handleRoute);
@@ -448,30 +540,43 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   if (canHover && !prefersReducedMotion) {
     cards.forEach(card => {
       let rect = null, rafId = null, pendingEvent = null;
+      // 14deg — эмпирически подобранный максимум: больше выглядит «сломанно»
+      // на маленьких плитках, меньше — эффект не читается.
       const MAX_TILT = 14;
       function updateTilt() {
         rafId = null;
         if (!pendingEvent || !rect) return;
         const { clientX, clientY } = pendingEvent;
+        // Нормализуем к [-0.5, 0.5] относительно центра карточки — это
+        // позволяет применять одну формулу независимо от размера плитки.
         const x = (clientX - rect.left) / rect.width - 0.5;
         const y = (clientY - rect.top) / rect.height - 0.5;
         card.style.setProperty('--rx', `${(-y * MAX_TILT).toFixed(2)}deg`);
         card.style.setProperty('--ry', `${(x * MAX_TILT).toFixed(2)}deg`);
+        // --mx/--my — центр «блика» на ::before .hex-inner, в процентах.
         card.style.setProperty('--mx', `${((x + 0.5) * 100).toFixed(1)}%`);
         card.style.setProperty('--my', `${((y + 0.5) * 100).toFixed(1)}%`);
       }
       card.addEventListener('pointerenter', (e) => {
         if (e.pointerType !== 'mouse') return;
+        // Кэшируем getBoundingClientRect: на pointermove этот вызов вызывал бы
+        // reflow на каждый кадр, а положение карточки между enter/leave стабильно
+        // (мышь не скроллит, пока курсор над ней).
         rect = card.getBoundingClientRect();
+        // is-tilting переключает transition с 0.55s на 0.08s — наклон должен
+        // следовать за мышью, а не «догонять» её.
         card.classList.add('is-tilting');
       });
       card.addEventListener('pointermove', (e) => {
         if (e.pointerType !== 'mouse' || !rect) return;
         pendingEvent = e;
+        // Throttle до одного кадра: pointermove может стрелять чаще rAF.
         if (!rafId) rafId = requestAnimationFrame(updateTilt);
       });
       card.addEventListener('pointerleave', () => {
         card.classList.remove('is-tilting');
+        // Возвращаем значения по умолчанию — CSS-transition доиграет
+        // обратный наклон за 0.55s (is-tilting уже снят).
         card.style.setProperty('--rx', '0deg');
         card.style.setProperty('--ry', '0deg');
         card.style.setProperty('--mx', '50%');
@@ -489,19 +594,29 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     let currentX = targetX, currentY = targetY;
     let glowRaf = null;
     function animateGlow() {
+      // Линейная интерполяция: current догоняет target с коэффициентом 0.12
+      // за кадр. Это даёт «инерционный» шлейф, а не прилипание к курсору.
       currentX += (targetX - currentX) * 0.12;
       currentY += (targetY - currentY) * 0.12;
+      // Вычитаем половину размера (520/2 = 260) — центрируем круг на курсоре;
+      // размер захардкожен под CSS-значение .cursor-glow.
       cursorGlow.style.transform = `translate3d(${currentX - 260}px, ${currentY - 260}px, 0)`;
+      // Продолжаем rAF, только пока есть заметное расхождение — иначе
+      // впустую крутим кадры, когда курсор стоит на месте.
       if (Math.abs(targetX - currentX) > 0.5 || Math.abs(targetY - currentY) > 0.5) {
         glowRaf = requestAnimationFrame(animateGlow);
       } else { glowRaf = null; }
     }
+    // passive: true — обработчик только читает координаты, не прерывает
+    // возможный скролл под ним.
     window.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse') return;
       targetX = e.clientX; targetY = e.clientY;
       cursorGlow.classList.add('is-active');
       if (!glowRaf) glowRaf = requestAnimationFrame(animateGlow);
     }, { passive: true });
+    // pointerleave на document срабатывает, когда курсор покидает окно —
+    // прячем свечение, чтобы оно не «зависало» на последней позиции.
     document.addEventListener('pointerleave', () => cursorGlow.classList.remove('is-active'));
   }
 
@@ -511,6 +626,9 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   const paletteInput = document.getElementById('paletteInput');
   const paletteList = document.getElementById('paletteList');
 
+  // Команды собираются в массив один раз при загрузке. Навигационные команды
+  // генерируются из CATEGORIES, остальные — статические. Иконки выбраны
+  // текстовые (Unicode) — так палитра не зависит от иконочного шрифта.
   const COMMANDS = [
     ...Object.entries(CATEGORIES).map(([id, cat]) => ({
       id: `nav-${id}`,
@@ -525,10 +643,14 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       else showToast('Открой любой раздел, чтобы экспортировать');
     } },
     { id: 'reset-progress', label: 'Сбросить весь прогресс', hint: 'Очистить отметки', icon: '↺', action: () => {
+      // confirm() — блокирующий, но это осознанное «страшное» действие:
+      // проще переспросить, чем потом объяснять потерю заметок.
       if (confirm('Сбросить весь прогресс и заметки? Действие необратимо.')) {
         learned = new Set();
         bookmarks = new Set();
         notes = {};
+        // Обязательно чистим и pendingNotes, и таймеры: иначе отложенный
+        // commitNote через 400ms вернёт только что сброшенные данные.
         pendingNotes.clear();
         noteTimers.forEach(clearTimeout);
         noteTimers.clear();
@@ -548,9 +670,13 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   function isPaletteOpen() { return !paletteOverlay.hidden; }
   function openPalette() {
     paletteOverlay.hidden = false;
+    // При каждом открытии сбрасываем запрос и выделение — палитра должна
+    // открываться в «чистом» состоянии, а не с прошлым поиском.
     paletteInput.value = '';
     paletteActiveIndex = 0;
     renderPalette('');
+    // rAF, а не синхронный focus(): элемент только что стал видим (hidden=false),
+    // в некоторых браузерах focus() в том же тике не срабатывает до отрисовки.
     requestAnimationFrame(() => paletteInput.focus());
   }
   function closePalette() {
@@ -559,6 +685,7 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   }
   function renderPalette(query) {
     const q = query.trim().toLowerCase();
+    // Поиск по label и hint: пользователь может искать и «тему», и «Ctrl+E».
     paletteFiltered = COMMANDS.filter(c =>
       !q || c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q)
     );
@@ -566,6 +693,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       paletteList.innerHTML = `<li class="palette-empty">Ничего не найдено</li>`;
       return;
     }
+    // Клэмпим индекс: после сужения выдачи старый активный элемент может
+    // оказаться за пределами нового списка.
     paletteActiveIndex = Math.min(paletteActiveIndex, paletteFiltered.length - 1);
     paletteList.innerHTML = paletteFiltered.map((c, i) => `
       <li class="palette-item ${i === paletteActiveIndex ? 'is-active' : ''}" data-index="${i}" role="option">
@@ -574,6 +703,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
         <span class="p-hint">${c.hint}</span>
       </li>
     `).join('');
+    // Перевешиваем слушателей после каждого рендера: innerHTML заменил DOM,
+    // старые узлы (и их слушатели) ушли в GC.
     paletteList.querySelectorAll('.palette-item').forEach(li => {
       li.addEventListener('click', () => runPaletteCommand(Number(li.dataset.index)));
       li.addEventListener('mouseenter', () => {
@@ -585,6 +716,8 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
   function updatePaletteActive() {
     paletteList.querySelectorAll('.palette-item').forEach((li, i) => {
       li.classList.toggle('is-active', i === paletteActiveIndex);
+      // block: 'nearest' — скроллим только если элемент вне видимой области,
+      // чтобы не дёргать список на каждый ArrowDown при длинной выдаче.
       if (i === paletteActiveIndex) li.scrollIntoView({ block: 'nearest' });
     });
   }
@@ -592,13 +725,19 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
     const cmd = paletteFiltered[index];
     if (!cmd) return;
     closePalette();
+    // Небольшая задержка, чтобы overlay успел скрыться до выполнения команды.
+    // Без неё, например, focus() внутри команды мог бы «побороться» с
+    // исчезающим оверлеем и фокус оказался не там.
     setTimeout(() => cmd.action(), 30);
   }
   paletteOpen?.addEventListener('click', openPalette);
   paletteOverlay?.addEventListener('click', (e) => {
+    // Закрываем только при клике по подложке, не по самой палитре:
+    // e.target === overlay означает, что клик пришёлся мимо внутреннего блока.
     if (e.target === paletteOverlay) closePalette();
   });
   paletteInput?.addEventListener('input', () => {
+    // При изменении запроса сбрасываем выделение на первый результат.
     paletteActiveIndex = 0;
     renderPalette(paletteInput.value);
   });
@@ -622,27 +761,37 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
 
   /* ==== ГЛОБАЛЬНЫЕ ХОТКЕИ ==== */
   document.addEventListener('keydown', (e) => {
+    // toLowerCase() — чтобы Ctrl+Shift+K тоже работал (e.key в верхнем регистре).
     const isK = e.key.toLowerCase() === 'k';
+    // metaKey для macOS (Cmd), ctrlKey для Windows/Linux.
     if ((e.metaKey || e.ctrlKey) && isK) {
       e.preventDefault();
+      // Тумблер: повторный Ctrl+K при открытой палитре — закрывает её.
       if (isPaletteOpen()) closePalette();
       else openPalette();
       return;
     }
     const isE = e.key.toLowerCase() === 'e';
+    // Ctrl+E только в детальной и только когда она реально видна —
+    // иначе экспорт «невидимого» раздела выглядит как магия.
     if ((e.metaKey || e.ctrlKey) && isE && currentDetail && detailView.hidden === false) {
       e.preventDefault();
       exportCurrentAsMarkdown();
       return;
     }
+    // Определяем, печатает ли пользователь прямо сейчас, чтобы не перехватывать
+    // одиночные клавиши (/, стрелки) в полях ввода и contenteditable.
     const tag = document.activeElement?.tagName;
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
 
+    // Слэш фокусирует поиск, но только если мы не в поле и не в палитре.
     if (e.key === '/' && !isTyping && paletteOverlay.hidden) {
       e.preventDefault();
       searchInput.focus();
       return;
     }
+    // Escape в поиске не только снимает фокус, но и сбрасывает фильтр —
+    // это удобнее, чем отдельная кнопка «очистить».
     if (e.key === 'Escape' && document.activeElement === searchInput) {
       searchInput.value = '';
       filterMode = 'all';
@@ -651,15 +800,24 @@ import { CATEGORIES, ALL_SECTIONS, TOTAL_SECTIONS } from './data.js';
       searchInput.blur();
       return;
     }
+    // Дальше — только навигация стрелками по плиткам. Она имеет смысл лишь на
+    // главной (detailView скрыт), при закрытой палитре и не в режиме ввода.
     if (!detailView.hidden || isPaletteOpen() || isTyping) return;
     if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
 
+    // Берём только видимые плитки: скрытые фильтром не должны получать фокус.
     const visibleCards = Array.from(document.querySelectorAll('.hex-slot:not(.is-hidden) .hex-card'));
     if (visibleCards.length === 0) return;
 
     const currentIndex = visibleCards.findIndex(c => c === document.activeElement);
     let nextIndex;
+    // Поддерживаем и горизонтальные, и вертикальные стрелки: сетка flex-wrap,
+    // поэтому колонок переменное число, и строгая привязка «вправо = +1 по
+    // строке» тут не работает. Для простоты и предсказуемости ArrowDown
+    // ведёт себя как ArrowRight, ArrowUp — как ArrowLeft.
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      // currentIndex === -1 — фокус нигде; тогда стартуем с первой карточки.
+      // Иначе по кругу через модуль.
       nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % visibleCards.length;
     } else {
       nextIndex = currentIndex === -1 ? visibleCards.length - 1 : (currentIndex - 1 + visibleCards.length) % visibleCards.length;
